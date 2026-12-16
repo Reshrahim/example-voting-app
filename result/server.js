@@ -1,4 +1,5 @@
-var express = require('express'),
+var fs = require('fs'),
+    express = require('express'),
     async = require('async'),
     { Pool } = require('pg'),
     cookieParser = require('cookie-parser'),
@@ -17,9 +18,17 @@ io.on('connection', function (socket) {
   });
 });
 
-var pool = new Pool({
-  connectionString: 'postgres://postgres:postgres@db/postgres'
-});
+var dbConfig = {
+  host: process.env.DB_HOST || 'db',
+  port: parseInt(process.env.DB_PORT || '5432', 10),
+  user: process.env.DB_USER || 'postgres',
+  password: process.env.DB_PASSWORD || 'postgres',
+  database: process.env.DB_NAME || 'postgres'
+};
+if (process.env.DB_SSL_ROOT_CERT) {
+  dbConfig.ssl = { ca: fs.readFileSync(process.env.DB_SSL_ROOT_CERT, 'utf8') };
+}
+var pool = new Pool(dbConfig);
 
 async.retry(
   {times: 1000, interval: 1000},

@@ -16,8 +16,8 @@ namespace Worker
         {
             try
             {
-                var pgsql = OpenDbConnection("Server=db;Username=postgres;Password=postgres;");
-                var redisConn = OpenRedisConnection("redis");
+                var pgsql = OpenDbConnection(DbConnectionString());
+                var redisConn = OpenRedisConnection(RedisHost());
                 var redis = redisConn.GetDatabase();
 
                 // Keep alive is not implemented in Npgsql yet. This workaround was recommended:
@@ -34,7 +34,7 @@ namespace Worker
                     // Reconnect redis if down
                     if (redisConn == null || !redisConn.IsConnected) {
                         Console.WriteLine("Reconnecting Redis");
-                        redisConn = OpenRedisConnection("redis");
+                        redisConn = OpenRedisConnection(RedisHost());
                         redis = redisConn.GetDatabase();
                     }
                     string json = redis.ListLeftPopAsync("votes").Result;
@@ -46,7 +46,7 @@ namespace Worker
                         if (!pgsql.State.Equals(System.Data.ConnectionState.Open))
                         {
                             Console.WriteLine("Reconnecting DB");
-                            pgsql = OpenDbConnection("Server=db;Username=postgres;Password=postgres;");
+                            pgsql = OpenDbConnection(DbConnectionString());
                         }
                         else
                         { // Normal +1 vote requested
@@ -65,6 +65,26 @@ namespace Worker
                 return 1;
             }
         }
+
+        private static string Env(string name, string fallback)
+            => Environment.GetEnvironmentVariable(name) ?? fallback;
+
+        private static string DbConnectionString()
+        {
+            var cs = $"Server={Env("DB_HOST", "db")};Port={Env("DB_PORT", "5432")};Database={Env("DB_NAME", "postgres")};" +
+                     $"Username={Env("DB_USER", "postgres")};Password={Env("DB_PASSWORD", "postgres")};";
+            var rootCert = Environment.GetEnvironmentVariable("DB_SSL_ROOT_CERT");
+            if (!string.IsNullOrEmpty(rootCert))
+            {
+                cs += $"SSL Mode=VerifyFull;Root Certificate={rootCert};";
+            }
+            return cs;
+        }
+
+        private static string RedisHost() => Env("REDIS_HOST", "redis");
+
+        private static bool RedisTls()
+            => string.Equals(Env("REDIS_TLS", "false"), "true", StringComparison.OrdinalIgnoreCase);
 
         private static NpgsqlConnection OpenDbConnection(string connectionString)
         {
@@ -104,16 +124,19 @@ namespace Worker
 
         private static ConnectionMultiplexer OpenRedisConnection(string hostname)
         {
+            // TLS needs the host name to validate the certificate, so only resolve to an IP for plaintext.
             // Use IP address to workaround https://github.com/StackExchange/StackExchange.Redis/issues/410
-            var ipAddress = GetIp(hostname);
-            Console.WriteLine($"Found redis at {ipAddress}");
+            var tls = RedisTls();
+            var address = tls ? hostname : GetIp(hostname);
+            var endpoint = $"{address}:{Env("REDIS_PORT", "6379")}" + (tls ? ",ssl=true" : "");
+            Console.WriteLine($"Found redis at {address}");
 
             while (true)
             {
                 try
                 {
                     Console.Error.WriteLine("Connecting to redis");
-                    return ConnectionMultiplexer.Connect(ipAddress);
+                    return ConnectionMultiplexer.Connect(endpoint);
                 }
                 catch (RedisConnectionException)
                 {
