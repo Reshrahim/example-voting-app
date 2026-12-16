@@ -36,6 +36,20 @@ resource registryCreds 'Radius.Security/secrets@2025-08-01-preview' = {
   }
 }
 
+resource appSecrets 'Radius.Security/secrets@2025-08-01-preview' = {
+  name: 'app-secrets'
+  properties: {
+    environment: environment
+    application: votingApp.id
+    codeReference: 'worker/Program.cs#L19'
+    data: {
+      dbPassword: {
+        value: dbPassword
+      }
+    }
+  }
+}
+
 resource db 'Radius.Data/postgreSqlDatabases@2025-08-01-preview' = {
   name: 'db'
   properties: {
@@ -64,7 +78,7 @@ resource resultImage 'Radius.Compute/containerImages@2025-08-01-preview' = {
     application: votingApp.id
     codeReference: 'result/Dockerfile#L1'
     build: {
-      source: 'git::https://github.com/Reshrahim/example-voting-app.git//result?ref=63e9150ca17af4ed05880d4245e486481f73fcb4'
+      source: 'git::https://github.com/Reshrahim/example-voting-app.git//result?ref=264653da3a40ec8def8ee158ee90e113dbd49bbd'
       platforms: ['linux/amd64']
     }
   }
@@ -80,7 +94,7 @@ resource voteImage 'Radius.Compute/containerImages@2025-08-01-preview' = {
     application: votingApp.id
     codeReference: 'vote/Dockerfile#L23'
     build: {
-      source: 'git::https://github.com/Reshrahim/example-voting-app.git//vote?ref=63e9150ca17af4ed05880d4245e486481f73fcb4'
+      source: 'git::https://github.com/Reshrahim/example-voting-app.git//vote?ref=264653da3a40ec8def8ee158ee90e113dbd49bbd'
       platforms: ['linux/amd64']
     }
   }
@@ -96,7 +110,7 @@ resource workerImage 'Radius.Compute/containerImages@2025-08-01-preview' = {
     application: votingApp.id
     codeReference: 'worker/Dockerfile#L11'
     build: {
-      source: 'git::https://github.com/Reshrahim/example-voting-app.git//worker?ref=63e9150ca17af4ed05880d4245e486481f73fcb4'
+      source: 'git::https://github.com/Reshrahim/example-voting-app.git//worker?ref=264653da3a40ec8def8ee158ee90e113dbd49bbd'
       platforms: ['linux/amd64', 'linux/arm64']
     }
   }
@@ -114,6 +128,21 @@ resource resultContainer 'Radius.Compute/containers@2025-08-01-preview' = {
     containers: {
       result: {
         image: resultImage.properties.imageReference
+        env: {
+          DB_HOST: { value: db.properties.host }
+          DB_PORT: { value: string(db.properties.port) }
+          DB_NAME: { value: db.properties.database }
+          DB_USER: { value: db.properties.username }
+          DB_PASSWORD: {
+            valueFrom: {
+              secretKeyRef: {
+                secretName: appSecrets.name
+                key: 'dbPassword'
+              }
+            }
+          }
+          DB_SSL_ROOT_CERT: { value: '/etc/ssl/rds/db/ca.pem' }
+        }
         ports: {
           web: {
             containerPort: 80
@@ -144,6 +173,11 @@ resource voteContainer 'Radius.Compute/containers@2025-08-01-preview' = {
     containers: {
       vote: {
         image: voteImage.properties.imageReference
+        env: {
+          REDIS_HOST: { value: redis.properties.host }
+          REDIS_PORT: { value: string(redis.properties.port) }
+          REDIS_TLS: { value: 'true' }
+        }
         ports: {
           web: {
             containerPort: 80
@@ -152,9 +186,6 @@ resource voteContainer 'Radius.Compute/containers@2025-08-01-preview' = {
       }
     }
   }
-  dependsOn: [
-    redis
-  ]
 }
 
 resource workerContainer 'Radius.Compute/containers@2025-08-01-preview' = {
@@ -166,6 +197,24 @@ resource workerContainer 'Radius.Compute/containers@2025-08-01-preview' = {
     containers: {
       worker: {
         image: workerImage.properties.imageReference
+        env: {
+          DB_HOST: { value: db.properties.host }
+          DB_PORT: { value: string(db.properties.port) }
+          DB_NAME: { value: db.properties.database }
+          DB_USER: { value: db.properties.username }
+          DB_PASSWORD: {
+            valueFrom: {
+              secretKeyRef: {
+                secretName: appSecrets.name
+                key: 'dbPassword'
+              }
+            }
+          }
+          DB_SSL_ROOT_CERT: { value: '/etc/ssl/rds/db/ca.pem' }
+          REDIS_HOST: { value: redis.properties.host }
+          REDIS_PORT: { value: string(redis.properties.port) }
+          REDIS_TLS: { value: 'true' }
+        }
         volumeMounts: [
           {
             volumeName: 'dbCa'
@@ -180,7 +229,4 @@ resource workerContainer 'Radius.Compute/containers@2025-08-01-preview' = {
       }
     }
   }
-  dependsOn: [
-    redis
-  ]
 }
