@@ -110,7 +110,7 @@ resource workerImage 'Radius.Compute/containerImages@2025-08-01-preview' = {
     application: votingApp.id
     codeReference: 'worker/Dockerfile#L11'
     build: {
-      source: 'git::https://github.com/Reshrahim/example-voting-app.git//worker?ref=1f762d64b7e092989cfc833f5329b35c1dcac0ed'
+      source: 'git::https://github.com/Reshrahim/example-voting-app.git//worker?ref=8da99dd9ae83db57e30b9d4affa24a22d7ca3d2e'
       platforms: ['linux/amd64', 'linux/arm64']
     }
   }
