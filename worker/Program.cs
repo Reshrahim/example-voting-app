@@ -2,7 +2,9 @@ using System;
 using System.Data.Common;
 using System.Linq;
 using System.Net;
+using System.Net.Security;
 using System.Net.Sockets;
+using System.Security.Cryptography.X509Certificates;
 using System.Threading;
 using Newtonsoft.Json;
 using Npgsql;
@@ -73,12 +75,22 @@ namespace Worker
         {
             var cs = $"Server={Env("DB_HOST", "db")};Port={Env("DB_PORT", "5432")};Database={Env("DB_NAME", "postgres")};" +
                      $"Username={Env("DB_USER", "postgres")};Password={Env("DB_PASSWORD", "postgres")};";
-            var rootCert = Environment.GetEnvironmentVariable("DB_SSL_ROOT_CERT");
-            if (!string.IsNullOrEmpty(rootCert))
+            if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DB_SSL_ROOT_CERT")))
             {
-                cs += $"SSL Mode=Require;Trust Server Certificate=false;Root Certificate={rootCert};";
+                cs += "SSL Mode=Require;Trust Server Certificate=false;";
             }
             return cs;
+        }
+
+        private static bool ValidateWithRoot(string rootCertPath, X509Certificate cert, SslPolicyErrors errors)
+        {
+            if (cert == null || (errors & (SslPolicyErrors.RemoteCertificateNotAvailable | SslPolicyErrors.RemoteCertificateNameMismatch)) != 0)
+                return false;
+            using var chain = new X509Chain();
+            chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
+            chain.ChainPolicy.CustomTrustStore.ImportFromPemFile(rootCertPath);
+            chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
+            return chain.Build(new X509Certificate2(cert));
         }
 
         private static string RedisHost() => Env("REDIS_HOST", "redis");
@@ -95,6 +107,12 @@ namespace Worker
                 try
                 {
                     connection = new NpgsqlConnection(connectionString);
+                    var rootCert = Environment.GetEnvironmentVariable("DB_SSL_ROOT_CERT");
+                    if (!string.IsNullOrEmpty(rootCert))
+                    {
+                        connection.UserCertificateValidationCallback = (sender, cert, chain, errors) =>
+                            ValidateWithRoot(rootCert, cert, errors);
+                    }
                     connection.Open();
                     break;
                 }
