@@ -82,7 +82,7 @@ namespace Worker
             return cs;
         }
 
-        private static bool ValidateWithRoot(string rootCertPath, X509Certificate cert, SslPolicyErrors errors)
+        private static bool ValidateWithRoot(string rootCertPath, X509Certificate cert, X509Chain handshakeChain, SslPolicyErrors errors)
         {
             if (cert == null || (errors & (SslPolicyErrors.RemoteCertificateNotAvailable | SslPolicyErrors.RemoteCertificateNameMismatch)) != 0)
                 return false;
@@ -90,7 +90,13 @@ namespace Worker
             chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
             chain.ChainPolicy.CustomTrustStore.ImportFromPemFile(rootCertPath);
             chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
-            return chain.Build(new X509Certificate2(cert));
+            if (handshakeChain != null)
+            {
+                foreach (var element in handshakeChain.ChainElements)
+                    chain.ChainPolicy.ExtraStore.Add(element.Certificate);
+            }
+            var ok = chain.Build(new X509Certificate2(cert));
+            return ok;
         }
 
         private static string RedisHost() => Env("REDIS_HOST", "redis");
@@ -111,7 +117,7 @@ namespace Worker
                     if (!string.IsNullOrEmpty(rootCert))
                     {
                         connection.UserCertificateValidationCallback = (sender, cert, chain, errors) =>
-                            ValidateWithRoot(rootCert, cert, errors);
+                            ValidateWithRoot(rootCert, cert, chain, errors);
                     }
                     connection.Open();
                     break;
