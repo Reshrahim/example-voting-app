@@ -78,7 +78,7 @@ resource resultImage 'Radius.Compute/containerImages@2025-08-01-preview' = {
     application: votingApp.id
     codeReference: 'result/Dockerfile#L1'
     build: {
-      source: 'git::https://github.com/Reshrahim/example-voting-app.git//result?ref=467d62ab9ededb1bf7569a918f318b81e54d6895'
+      source: 'git::https://github.com/Reshrahim/example-voting-app.git//result?ref=98783ef7260cd61a55ee29639c6cd213bcbe8035'
       platforms: ['linux/amd64']
     }
   }
@@ -94,7 +94,7 @@ resource voteImage 'Radius.Compute/containerImages@2025-08-01-preview' = {
     application: votingApp.id
     codeReference: 'vote/Dockerfile#L23'
     build: {
-      source: 'git::https://github.com/Reshrahim/example-voting-app.git//vote?ref=467d62ab9ededb1bf7569a918f318b81e54d6895'
+      source: 'git::https://github.com/Reshrahim/example-voting-app.git//vote?ref=98783ef7260cd61a55ee29639c6cd213bcbe8035'
       platforms: ['linux/amd64']
     }
   }
@@ -110,7 +110,7 @@ resource workerImage 'Radius.Compute/containerImages@2025-08-01-preview' = {
     application: votingApp.id
     codeReference: 'worker/Dockerfile#L11'
     build: {
-      source: 'git::https://github.com/Reshrahim/example-voting-app.git//worker?ref=467d62ab9ededb1bf7569a918f318b81e54d6895'
+      source: 'git::https://github.com/Reshrahim/example-voting-app.git//worker?ref=98783ef7260cd61a55ee29639c6cd213bcbe8035'
       platforms: ['linux/amd64', 'linux/arm64']
     }
   }

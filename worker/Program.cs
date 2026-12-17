@@ -76,7 +76,7 @@ namespace Worker
             var rootCert = Environment.GetEnvironmentVariable("DB_SSL_ROOT_CERT");
             if (!string.IsNullOrEmpty(rootCert))
             {
-                cs += $"SSL Mode=VerifyFull;Root Certificate={rootCert};";
+                cs += $"SSL Mode=Require;Trust Server Certificate=false;Root Certificate={rootCert};";
             }
             return cs;
         }
