@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-17T18:48:35.314Z",
+  "generatedAt": "2026-12-18T01:05:55.357Z",
   "sourceCommit": "63e9150ca17af4ed05880d4245e486481f73fcb4",
   "skillVersion": "0.8.1-edge-ea730a4",
-  "radiusVersion": "edge",
-  "appBicepHash": "sha256:9c4ab17a441cf35584314e7be91339caa87a53283922bdb5d35f4c301482a2b3",
+  "radiusVersion": "0.63",
+  "appBicepHash": "sha256:2645bcfd6454d08bcd357ceecae37581b3f85b3073c27f91834c32e33a350142",
   "stage": "complete",
-  "provider": "aws"
+  "provider": "azure"
 }
