@@ -141,13 +141,24 @@ resource resultContainer 'Radius.Compute/containers@2025-08-01-preview' = {
               }
             }
           }
-          DB_SSL_ROOT_CERT: { value: '/etc/ssl/certs/ca-certificates.crt' }
+          DB_SSL_ROOT_CERT: { value: '/etc/ssl/rds/db/ca.pem' }
         }
         ports: {
           web: {
             containerPort: 80
           }
         }
+        volumeMounts: [
+          {
+            volumeName: 'dbCa'
+            mountPath: '/etc/ssl/rds/db'
+          }
+        ]
+      }
+    }
+    volumes: {
+      dbCa: {
+        secretName: '${length(db.name) <= 43 && db.name == toLower(db.name) ? db.name : '${toLower(take(db.name, 29))}-${uniqueString(db.name)}'}-postgresql-rds-ca'
       }
     }
   }
@@ -199,11 +210,22 @@ resource workerContainer 'Radius.Compute/containers@2025-08-01-preview' = {
               }
             }
           }
-          DB_SSL_ROOT_CERT: { value: '/etc/ssl/certs/ca-certificates.crt' }
+          DB_SSL_ROOT_CERT: { value: '/etc/ssl/rds/db/ca.pem' }
           REDIS_HOST: { value: redis.properties.host }
           REDIS_PORT: { value: string(redis.properties.port) }
           REDIS_TLS: { value: 'true' }
         }
+        volumeMounts: [
+          {
+            volumeName: 'dbCa'
+            mountPath: '/etc/ssl/rds/db'
+          }
+        ]
+      }
+    }
+    volumes: {
+      dbCa: {
+        secretName: '${length(db.name) <= 43 && db.name == toLower(db.name) ? db.name : '${toLower(take(db.name, 29))}-${uniqueString(db.name)}'}-postgresql-rds-ca'
       }
     }
   }
